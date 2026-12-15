@@ -35,258 +35,58 @@ FEATURE_COLUMNS = [
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-:root {
-    --bg: #080E1B;
-    --panel: #111B2E;
-    --panel-light: #17243A;
-    --border: #263650;
-    --text: #F1F5F9;
-    --muted: #91A1B8;
-    --teal: #20E3C2;
-    --cyan: #48BDF5;
-    --amber: #FFB84D;
-    --red: #FF6B81;
-}
-
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
-
-.stApp {
-    background: var(--bg);
-    color: var(--text);
-}
-
-header[data-testid="stHeader"] {
-    background: transparent;
-}
-
-[data-testid="stSidebar"] {
-    background: #0D1627;
-    border-right: 1px solid var(--border);
-}
-
-[data-testid="stSidebar"] > div {
-    padding-top: 2rem;
-}
-
-.block-container {
-    padding-top: 2.2rem;
-    padding-bottom: 3rem;
-    max-width: 1500px;
-}
-
-h1, h2, h3, h4, p, label {
-    color: var(--text);
-}
-
-p, .stCaption {
-    color: var(--muted);
-}
-
-.hero {
-    background: linear-gradient(115deg, #142B40 0%, #10243A 55%, #123B45 100%);
-    border: 1px solid #285267;
-    border-radius: 22px;
-    padding: 32px 36px;
-    margin-bottom: 28px;
-    position: relative;
-    overflow: hidden;
-}
-
-.hero-kicker {
-    color: var(--teal);
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-}
-
-.hero-title {
-    color: #FFFFFF;
-    font-size: 34px;
-    font-weight: 800;
-    margin: 12px 0 8px 0;
-}
-
-.hero-description {
-    color: #B7C9D9;
-    font-size: 14px;
-    max-width: 680px;
-    line-height: 1.8;
-}
-
-.hero-tag {
-    display: inline-block;
-    margin-top: 18px;
-    padding: 7px 13px;
-    border-radius: 30px;
-    background: #164B4B;
-    color: var(--teal);
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.section-title {
-    font-size: 19px;
-    font-weight: 800;
-    color: #F1F5F9;
-    margin: 25px 0 15px 0;
-}
-
-.section-subtitle {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: -10px;
-    margin-bottom: 18px;
-}
-
-.kpi-card {
-    background: linear-gradient(145deg, #15233A, #101A2C);
-    border: 1px solid var(--border);
-    border-radius: 17px;
-    padding: 21px;
-    min-height: 132px;
-}
-
-.kpi-label {
-    color: #9CAEC3;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: .5px;
-}
-
-.kpi-value {
-    color: #FFFFFF;
-    font-size: 29px;
-    font-weight: 800;
-    margin-top: 12px;
-}
-
-.kpi-note {
-    color: var(--teal);
-    font-size: 11px;
-    margin-top: 5px;
-}
-
-.info-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 17px;
-    padding: 22px;
-    min-height: 125px;
-}
-
-.info-label {
-    color: var(--muted);
-    font-size: 12px;
-}
-
-.info-value {
-    color: #FFFFFF;
-    font-size: 22px;
-    font-weight: 800;
-    margin-top: 10px;
-}
-
-.result-card {
-    background: linear-gradient(135deg, #123B3C, #142C3B);
-    border: 1px solid #247B70;
-    border-radius: 20px;
-    padding: 27px;
-    margin-top: 20px;
-}
-
-.result-card-negative {
-    background: linear-gradient(135deg, #342033, #20243B);
-    border: 1px solid #70445D;
-}
-
-.result-label {
-    color: #A9C8C9;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1px;
-}
-
-.result-value {
-    color: #FFFFFF;
-    font-size: 34px;
-    font-weight: 800;
-    margin: 10px 0;
-}
-
-.result-probability {
-    color: var(--teal);
-    font-size: 23px;
-    font-weight: 800;
-}
-
-div.stButton > button {
-    background: linear-gradient(90deg, #16BFA8, #20DCC0);
-    color: #07151B;
-    border: none;
-    border-radius: 10px;
-    padding: 11px 24px;
-    font-weight: 800;
-    min-height: 45px;
-    transition: .2s ease;
-}
-
-div.stButton > button:hover {
-    background: #48F0D2;
-    color: #07151B;
-    border: none;
-    transform: translateY(-1px);
-}
-
-div[data-testid="stForm"] {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 17px;
-    padding: 24px;
-}
-
-.stTextInput input,
-.stNumberInput input,
-.stSelectbox div[data-baseweb="select"] > div {
-    background-color: #17243A;
-    color: white;
-    border-color: #334762;
-}
-
-.stFileUploader {
-    background: var(--panel);
-    border: 1px dashed #3B5875;
-    border-radius: 15px;
-    padding: 15px;
-}
-
-div[data-testid="stMetric"] {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 17px;
-}
-
-div[data-testid="stMetricLabel"] {
-    color: var(--muted);
-}
-
-div[data-testid="stMetricValue"] {
-    color: #FFFFFF;
-}
-
-hr {
-    border-color: var(--border);
-}
-
-footer {
-    visibility: hidden;
-}
-
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+:root{--bg:#070B14;--panel:#101827;--panel2:#151F31;--line:#26354A;--text:#F4F7FB;--muted:#93A4B8;--mint:#36E0C0;--blue:#60A5FA;--red:#FB7185;--gold:#FBBF24}
+html,body,[class*="css"]{font-family:'Inter',sans-serif}
+.stApp{background:radial-gradient(ellipse at 78% 0%,rgba(24,111,115,.18),transparent 32%),radial-gradient(ellipse at 0% 35%,rgba(47,94,150,.13),transparent 30%),var(--bg);color:var(--text)}
+header[data-testid="stHeader"]{background:transparent}
+.block-container{padding-top:2.3rem;padding-bottom:3rem;max-width:1480px}
+h1,h2,h3,h4,p,label{color:var(--text)}
+p,.stCaption{color:var(--muted)}
+/* Hover-to-reveal navigation rail */
+[data-testid="stSidebar"]{background:linear-gradient(180deg,#0D1727,#0A111E);border-right:1px solid #26364C;min-width:17rem!important;max-width:17rem!important;transform:translateX(calc(-100% + 13px));transition:transform .28s ease,box-shadow .28s ease;z-index:9999;position:fixed;left:0;top:0;height:100vh;}
+[data-testid="stSidebar"]:hover{transform:translateX(0);box-shadow:18px 0 55px rgba(0,0,0,.42)}
+[data-testid="stSidebar"]:before{content:'☰';position:absolute;right:0;top:48%;transform:translateX(100%);width:28px;height:54px;display:flex;align-items:center;justify-content:center;background:#12263A;color:var(--mint);border:1px solid #31536A;border-left:0;border-radius:0 10px 10px 0;font-size:15px;box-shadow:8px 5px 20px #0005}
+[data-testid="stSidebar"]>div{padding-top:2rem}
+[data-testid="stSidebar"] [data-testid="stRadio"] label{padding:10px 12px;border-radius:10px;transition:.18s ease}
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover{background:#1B3044;color:var(--mint)}
+[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked){background:linear-gradient(90deg,#153E43,#172A3B);border:1px solid #28645F}
+.hero{position:relative;overflow:hidden;border:1px solid #28566A;border-radius:25px;padding:38px 40px;margin:4px 0 30px;background:linear-gradient(110deg,rgba(12,29,48,.98),rgba(13,46,57,.93)),radial-gradient(circle at 85% 50%,#1A7B78,transparent 38%);box-shadow:0 18px 55px rgba(0,0,0,.22)}
+.hero:after{content:'BV';position:absolute;right:5%;top:50%;transform:translateY(-55%);font-size:clamp(100px,17vw,220px);font-weight:900;letter-spacing:-18px;color:rgba(111,245,220,.055);pointer-events:none}
+.hero-kicker{color:var(--mint);font-size:11px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase}
+.hero-title{color:#fff;font-size:clamp(29px,3.2vw,43px);font-weight:900;letter-spacing:-1.5px;margin:13px 0 9px;line-height:1.12}
+.hero-description{color:#B6C8D9;font-size:14px;max-width:700px;line-height:1.85}
+.hero-tag{display:inline-flex;align-items:center;gap:8px;margin-top:20px;padding:8px 13px;border-radius:30px;background:#123C40;border:1px solid #286B68;color:var(--mint);font-size:11px;font-weight:800}
+.section-title{font-size:19px;font-weight:800;color:#F4F7FB;margin:28px 0 8px;letter-spacing:-.3px}
+.section-subtitle{font-size:12px;color:var(--muted);margin:0 0 17px}
+.kpi-card,.info-card{background:linear-gradient(145deg,rgba(22,35,54,.96),rgba(13,22,36,.96));border:1px solid var(--line);border-radius:18px;padding:21px;min-height:130px;box-shadow:0 9px 28px rgba(0,0,0,.13);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.kpi-card:hover,.info-card:hover{transform:translateY(-4px);border-color:#3D817E;box-shadow:0 16px 34px rgba(0,0,0,.25)}
+.kpi-label,.info-label{color:#9EADC0;font-size:11px;font-weight:700;letter-spacing:1px}
+.kpi-value,.info-value{color:#fff;font-size:29px;font-weight:900;margin-top:12px;letter-spacing:-.7px}
+.kpi-note{color:var(--mint);font-size:11px;margin-top:5px}
+.info-value{font-size:23px}
+.result-card{background:linear-gradient(120deg,#103B3A,#102A37 75%);border:1px solid #287F73;border-radius:22px;padding:28px;margin-top:22px;box-shadow:0 18px 45px rgba(13,180,151,.10);position:relative;overflow:hidden}
+.result-card:after{content:'✓';position:absolute;right:28px;top:8px;font-size:100px;font-weight:900;color:#B7FFF0;opacity:.055}
+.result-card-negative{background:linear-gradient(120deg,#3A1D2A,#202236 78%);border-color:#81475C;box-shadow:0 18px 45px rgba(251,113,133,.08)}
+.result-card-negative:after{content:'×';color:#FFD1D9}
+.result-label{color:#A9C8C9;font-size:11px;font-weight:800;letter-spacing:1.5px}
+.result-value{color:#fff;font-size:clamp(28px,3vw,38px);font-weight:900;margin:10px 0}
+.result-probability{color:var(--mint);font-size:25px;font-weight:900}
+.result-card-negative .result-probability{color:#FF91A4}
+div.stButton>button,div[data-testid="stFormSubmitButton"]>button{background:linear-gradient(100deg,#20BFA8,#48E5C8);color:#06171A;border:0;border-radius:12px;padding:11px 22px;font-weight:900;min-height:46px;transition:all .2s ease;box-shadow:0 8px 22px rgba(32,227,194,.14)}
+div.stButton>button:hover,div[data-testid="stFormSubmitButton"]>button:hover{background:#72F5DC;color:#06171A;transform:translateY(-2px);box-shadow:0 12px 28px rgba(32,227,194,.23)}
+div[data-testid="stForm"]{background:rgba(16,24,39,.88);border:1px solid var(--line);border-radius:20px;padding:24px}
+.stTextInput input,.stNumberInput input,.stSelectbox div[data-baseweb="select"]>div{background:#17243A;color:white;border-color:#334762;border-radius:10px}
+.stFileUploader{background:rgba(16,24,39,.8);border:1px dashed #3B6680;border-radius:17px;padding:15px}
+div[data-testid="stMetric"]{background:linear-gradient(145deg,#17243A,#101A2B);border:1px solid var(--line);border-radius:15px;padding:17px}
+div[data-testid="stMetricLabel"]{color:var(--muted)}
+div[data-testid="stMetricValue"]{color:#fff}
+[data-testid="stDataFrame"]{border:1px solid #2A3B52;border-radius:14px;overflow:hidden}
+[data-testid="stDataFrame"] [role="gridcell"]{transition:background-color .16s ease,color .16s ease}
+[data-testid="stDataFrame"] [role="gridcell"]:hover{background:#24445A!important;color:#fff!important}
+hr{border-color:var(--line)}
+footer{visibility:hidden}
+@media(max-width:700px){.hero{padding:27px 23px}.hero:after{right:2%;font-size:100px}.block-container{padding-left:1rem;padding-right:1rem}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -398,6 +198,20 @@ def section(title, subtitle=None):
             f'<div class="section-subtitle">{subtitle}</div>',
             unsafe_allow_html=True
         )
+
+
+def style_prediction_table(dataframe):
+    """Color the Prediction cells and add a subtle hover treatment."""
+    def color_prediction(value):
+        if value == "yes":
+            return "background-color: #123F38; color: #65F0C7; font-weight: 800; border-radius: 6px;"
+        if value == "no":
+            return "background-color: #452532; color: #FF9AAA; font-weight: 800; border-radius: 6px;"
+        return ""
+
+    return dataframe.style.map(color_prediction, subset=["Prediction"]).format(
+        {"Subscription Probability": "{:.1%}"}
+    )
 
 
 # --------------------------------------------------
@@ -667,6 +481,11 @@ elif page == "Batch Prediction":
     if uploaded_file is not None:
 
         try:
+            file_signature = (uploaded_file.name, uploaded_file.size)
+            if st.session_state.get("batch_file_signature") != file_signature:
+                st.session_state.pop("batch_results", None)
+                st.session_state["batch_file_signature"] = file_signature
+
             raw_batch_data = pd.read_csv(uploaded_file)
 
             batch_data = raw_batch_data.drop(
@@ -725,7 +544,17 @@ elif page == "Batch Prediction":
                     c2.metric("Predicted Subscribers", f"{yes_count:,}")
                     c3.metric("Predicted Non-Subscribers", f"{no_count:,}")
 
-                    st.dataframe(output, use_container_width=True)
+                    st.markdown(
+                        "<span style='color:#65F0C7;font-weight:800;'>● YES</span> &nbsp; "
+                        "<span style='color:#FF9AAA;font-weight:800;'>● NO</span> "
+                        "<span style='color:#91A1B8;font-size:11px;'>— hover over a result cell for emphasis</span>",
+                        unsafe_allow_html=True
+                    )
+                    st.dataframe(
+                        style_prediction_table(output),
+                        use_container_width=True,
+                        hide_index=True
+                    )
 
                     csv_data = output.to_csv(index=False).encode("utf-8")
 
