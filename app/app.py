@@ -1,698 +1,861 @@
 
 import sys
+from html import escape
 from pathlib import Path
 
-import streamlit as st
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
+import streamlit as st
 
-# --------------------------------------------------
-# 1. PROJECT SETUP
-# --------------------------------------------------
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
-
-from src.models.predict import load_model, predict, THRESHOLD
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.models.predict import THRESHOLD, load_model, predict
 
 st.set_page_config(
-    page_title="BankVision | Marketing Intelligence",
+    page_title="BankVision",
     page_icon="🏦",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
-FEATURE_COLUMNS = [
-    "age", "job", "marital", "education", "default",
-    "balance", "housing", "loan", "contact", "month",
-    "day", "campaign", "pdays", "previous", "poutcome"
-]
+PAGES = ["Overview", "Single Prediction", "Batch Prediction", "Model Insights"]
 
-# --------------------------------------------------
-# 2. DESIGN SYSTEM
-# --------------------------------------------------
+BLUE, TEAL, CORAL, VIOLET = "#356FE8", "#27B5A5", "#E8677F", "#8D83E8"
 
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-:root{--bg:#070B14;--panel:#101827;--panel2:#151F31;--line:#26354A;--text:#F4F7FB;--muted:#93A4B8;--mint:#36E0C0;--blue:#60A5FA;--red:#FB7185;--gold:#FBBF24}
-html,body,[class*="css"]{font-family:'Inter',sans-serif}
-.stApp{background:radial-gradient(ellipse at 78% 0%,rgba(24,111,115,.18),transparent 32%),radial-gradient(ellipse at 0% 35%,rgba(47,94,150,.13),transparent 30%),var(--bg);color:var(--text)}
-header[data-testid="stHeader"]{background:transparent}
-.block-container{padding-top:2.3rem;padding-bottom:3rem;max-width:1480px}
-h1,h2,h3,h4,p,label{color:var(--text)}
-p,.stCaption{color:var(--muted)}
-/* Hover-to-reveal navigation rail */
-[data-testid="stSidebar"]{background:linear-gradient(180deg,#0D1727,#0A111E);border-right:1px solid #26364C;min-width:17rem!important;max-width:17rem!important;transform:translateX(calc(-100% + 13px));transition:transform .28s ease,box-shadow .28s ease;z-index:9999;position:fixed;left:0;top:0;height:100vh;}
-[data-testid="stSidebar"]:hover{transform:translateX(0);box-shadow:18px 0 55px rgba(0,0,0,.42)}
-[data-testid="stSidebar"]:before{content:'☰';position:absolute;right:0;top:48%;transform:translateX(100%);width:28px;height:54px;display:flex;align-items:center;justify-content:center;background:#12263A;color:var(--mint);border:1px solid #31536A;border-left:0;border-radius:0 10px 10px 0;font-size:15px;box-shadow:8px 5px 20px #0005}
-[data-testid="stSidebar"]>div{padding-top:2rem}
-[data-testid="stSidebar"] [data-testid="stRadio"] label{padding:10px 12px;border-radius:10px;transition:.18s ease}
-[data-testid="stSidebar"] [data-testid="stRadio"] label:hover{background:#1B3044;color:var(--mint)}
-[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked){background:linear-gradient(90deg,#153E43,#172A3B);border:1px solid #28645F}
-.hero{position:relative;overflow:hidden;border:1px solid #28566A;border-radius:25px;padding:38px 40px;margin:4px 0 30px;background:linear-gradient(110deg,rgba(12,29,48,.98),rgba(13,46,57,.93)),radial-gradient(circle at 85% 50%,#1A7B78,transparent 38%);box-shadow:0 18px 55px rgba(0,0,0,.22)}
-.hero:after{content:'BV';position:absolute;right:5%;top:50%;transform:translateY(-55%);font-size:clamp(100px,17vw,220px);font-weight:900;letter-spacing:-18px;color:rgba(111,245,220,.055);pointer-events:none}
-.hero-kicker{color:var(--mint);font-size:11px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase}
-.hero-title{color:#fff;font-size:clamp(29px,3.2vw,43px);font-weight:900;letter-spacing:-1.5px;margin:13px 0 9px;line-height:1.12}
-.hero-description{color:#B6C8D9;font-size:14px;max-width:700px;line-height:1.85}
-.hero-tag{display:inline-flex;align-items:center;gap:8px;margin-top:20px;padding:8px 13px;border-radius:30px;background:#123C40;border:1px solid #286B68;color:var(--mint);font-size:11px;font-weight:800}
-.section-title{font-size:19px;font-weight:800;color:#F4F7FB;margin:28px 0 8px;letter-spacing:-.3px}
-.section-subtitle{font-size:12px;color:var(--muted);margin:0 0 17px}
-.kpi-card,.info-card{background:linear-gradient(145deg,rgba(22,35,54,.96),rgba(13,22,36,.96));border:1px solid var(--line);border-radius:18px;padding:21px;min-height:130px;box-shadow:0 9px 28px rgba(0,0,0,.13);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
-.kpi-card:hover,.info-card:hover{transform:translateY(-4px);border-color:#3D817E;box-shadow:0 16px 34px rgba(0,0,0,.25)}
-.kpi-label,.info-label{color:#9EADC0;font-size:11px;font-weight:700;letter-spacing:1px}
-.kpi-value,.info-value{color:#fff;font-size:29px;font-weight:900;margin-top:12px;letter-spacing:-.7px}
-.kpi-note{color:var(--mint);font-size:11px;margin-top:5px}
-.info-value{font-size:23px}
-.result-card{background:linear-gradient(120deg,#103B3A,#102A37 75%);border:1px solid #287F73;border-radius:22px;padding:28px;margin-top:22px;box-shadow:0 18px 45px rgba(13,180,151,.10);position:relative;overflow:hidden}
-.result-card:after{content:'✓';position:absolute;right:28px;top:8px;font-size:100px;font-weight:900;color:#B7FFF0;opacity:.055}
-.result-card-negative{background:linear-gradient(120deg,#3A1D2A,#202236 78%);border-color:#81475C;box-shadow:0 18px 45px rgba(251,113,133,.08)}
-.result-card-negative:after{content:'×';color:#FFD1D9}
-.result-label{color:#A9C8C9;font-size:11px;font-weight:800;letter-spacing:1.5px}
-.result-value{color:#fff;font-size:clamp(28px,3vw,38px);font-weight:900;margin:10px 0}
-.result-probability{color:var(--mint);font-size:25px;font-weight:900}
-.result-card-negative .result-probability{color:#FF91A4}
-div.stButton>button,div[data-testid="stFormSubmitButton"]>button{background:linear-gradient(100deg,#20BFA8,#48E5C8);color:#06171A;border:0;border-radius:12px;padding:11px 22px;font-weight:900;min-height:46px;transition:all .2s ease;box-shadow:0 8px 22px rgba(32,227,194,.14)}
-div.stButton>button:hover,div[data-testid="stFormSubmitButton"]>button:hover{background:#72F5DC;color:#06171A;transform:translateY(-2px);box-shadow:0 12px 28px rgba(32,227,194,.23)}
-div[data-testid="stForm"]{background:rgba(16,24,39,.88);border:1px solid var(--line);border-radius:20px;padding:24px}
-.stTextInput input,.stNumberInput input,.stSelectbox div[data-baseweb="select"]>div{background:#17243A;color:white;border-color:#334762;border-radius:10px}
-.stFileUploader{background:rgba(16,24,39,.8);border:1px dashed #3B6680;border-radius:17px;padding:15px}
-div[data-testid="stMetric"]{background:linear-gradient(145deg,#17243A,#101A2B);border:1px solid var(--line);border-radius:15px;padding:17px}
-div[data-testid="stMetricLabel"]{color:var(--muted)}
-div[data-testid="stMetricValue"]{color:#fff}
-[data-testid="stDataFrame"]{border:1px solid #2A3B52;border-radius:14px;overflow:hidden}
-[data-testid="stDataFrame"] [role="gridcell"]{transition:background-color .16s ease,color .16s ease}
-[data-testid="stDataFrame"] [role="gridcell"]:hover{background:#24445A!important;color:#fff!important}
-hr{border-color:var(--line)}
-footer{visibility:hidden}
-@media(max-width:700px){.hero{padding:27px 23px}.hero:after{right:2%;font-size:100px}.block-container{padding-left:1rem;padding-right:1rem}}
-</style>
-""", unsafe_allow_html=True)
+# name: (label, min, max, step)
+NUMS = {
+    "age": ("Age", 18, 95, 1),
+    "balance": ("Balance (€)", -8019, 102127, 100),
+    "day": ("Day of month", 1, 31, 1),
+    "campaign": ("Contacts this campaign", 1, 63, 1),
+    "pdays": ("Days since last contact", -1, 871, 1),
+    "previous": ("Earlier contacts", 0, 275, 1)
+}
+
+YN = ["no", "yes"]
+
+CATS = {
+    "job": ("Job", "admin. blue-collar entrepreneur housemaid management retired self-employed services student technician unemployed unknown".split()),
+    "marital": ("Marital status", ["married", "single", "divorced"]),
+    "education": ("Education", ["primary", "secondary", "tertiary", "unknown"]),
+    "default": ("Credit in default", YN),
+    "housing": ("Housing loan", YN),
+    "loan": ("Personal loan", YN),
+    "contact": ("Contact type", ["cellular", "telephone", "unknown"]),
+    "month": ("Last contact month", "jan feb mar apr may jun jul aug sep oct nov dec".split()),
+    "poutcome": ("Previous outcome", ["unknown", "failure", "other", "success"])
+}
+
+GROUPS = {
+    "Personal information": ["age", "job", "marital", "education"],
+    "Financial information": ["balance", "default", "housing", "loan"],
+    "Campaign information": ["day", "month", "contact", "campaign"],
+    "Previous contact history": ["pdays", "previous", "poutcome"]
+}
+
+CSS = """<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+.stApp {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    color: #172642;
+    background:
+        radial-gradient(circle at 5% 35%, #7199ff22, transparent 35%),
+        radial-gradient(circle at 95% 45%, #43c8c525, transparent 35%),
+        radial-gradient(circle at 50% 100%, #8d83e820, transparent 35%),
+        #F3F6FC;
+}
+
+header[data-testid="stHeader"] {
+    background: #F3F6FC;
+}
+
+.block-container {
+    max-width: 1440px;
+    padding-top: 4.5rem;
+}
+
+h1, h2, h3, h4, p, label {
+    color: #172642;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.st-key-nav, .glass, [class*="st-key-card"] {
+    background: #ffffffb8;
+    border: 1px solid #dfe8f6;
+    border-radius: 22px;
+    box-shadow: 0 10px 30px #4a68a014;
+    backdrop-filter: blur(16px);
+    padding: 18px;
+}
+
+.glass {
+    margin-bottom: 14px;
+    transition: transform .2s, box-shadow .2s;
+}
+
+.glass:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 34px #356fe826;
+}
+
+.glass b {
+    display: block;
+    font-size: 1.8rem;
+    letter-spacing: -.03em;
+}
+
+.glass span {
+    color: #66758f;
+    font-size: .86rem;
+}
+
+.st-key-nav {
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    align-items: center;
+}
+
+.stButton button, .stDownloadButton button {
+    border-radius: 12px;
+    border: 1px solid #dbe5f6;
+    background: #fff;
+    color: #35507f;
+    transition: all .2s;
+}
+
+.stButton button:hover, .stDownloadButton button:hover {
+    border-color: #43C8C5;
+    box-shadow: 0 0 16px #43c8c577;
+    color: #245bc9;
+}
+
+.stButton button[kind="primary"] {
+    background: linear-gradient(110deg, #356FE8, #35b9c8);
+    border: 0;
+    box-shadow: 0 0 18px #356fe855;
+}
+
+.stButton button[kind="primary"] p {
+    color: #fff;
+}
+
+[class*="st-key-field"] {
+    border: 1px solid transparent;
+    border-radius: 16px;
+    padding: 8px;
+    transition: all .25s;
+}
+
+[class*="st-key-field"]:focus-within {
+    background: #fff;
+    border-color: #8fb0f5;
+    box-shadow: 0 0 20px #356fe833;
+}
+
+.stNumberInput input {
+    text-align: center;
+    font-weight: 700;
+    background: #fff;
+    color: #172642;
+}
+
+[data-baseweb="select"] > div {
+    background: #fff;
+    border-radius: 11px;
+    color: #172642;
+}
+
+.edited {
+    color: #356FE8;
+    font-size: .72rem;
+    background: #e8f0ff;
+    border-radius: 9px;
+    padding: 2px 8px;
+    margin-left: 6px;
+}
+
+.hero {
+    padding: 30px;
+    background: linear-gradient(115deg, #fff, #e5efff 55%, #e0f8f4);
+}
+
+.hero h1 {
+    font-size: clamp(1.8rem, 4vw, 2.9rem);
+    margin: 0;
+    letter-spacing: -.04em;
+}
+
+.result {
+    text-align: center;
+    padding: 26px;
+    border-radius: 26px;
+    background: #ffffffd9;
+    border: 2px solid var(--c);
+    box-shadow: 0 0 34px var(--g);
+}
+
+.yes {
+    --c: #27B5A5;
+    --g: #27b5a555;
+    animation: inyes .5s;
+}
+
+.no {
+    --c: #E8677F;
+    --g: #e8677f48;
+    animation: inno .5s;
+}
+
+@keyframes inyes {
+    from { opacity: .2; transform: scale(.96); }
+}
+
+@keyframes inno {
+    from { opacity: .2; transform: scale(.96); }
+}
+
+.ring {
+    width: 170px;
+    height: 170px;
+    margin: 12px auto;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: conic-gradient(var(--c) var(--p), #e8eef8 0);
+}
+
+.ring div {
+    width: 136px;
+    height: 136px;
+    border-radius: 50%;
+    background: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 1.9rem;
+    font-weight: 800;
+}
+
+.tbl {
+    max-height: 460px;
+    overflow: auto;
+    border-radius: 16px;
+    border: 1px solid #dfe8f6;
+    background: #fff;
+    margin-bottom: 14px;
+}
+
+.tbl table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .82rem;
+    white-space: nowrap;
+}
+
+.tbl th, .tbl td {
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid #edf1f8;
+    text-align: left;
+}
+
+.tbl th {
+    position: sticky;
+    top: 0;
+    background: #edf3ff;
+}
+
+.tbl tr:hover td {
+    background: #f3f7ff;
+}
+
+.tbl td.y {
+    background: #dcf7f2;
+    color: #08766a;
+    font-weight: 700;
+}
+
+.tbl td.n {
+    background: #fde6ea;
+    color: #b52e49;
+    font-weight: 700;
+}
+
+.tbl td.y:hover, .tbl td.n:hover {
+    box-shadow: inset 0 0 0 2px currentColor;
+}
+
+@media(prefers-reduced-motion: reduce) {
+    * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>"""
 
 
-# --------------------------------------------------
-# 3. MODEL
-# --------------------------------------------------
+def html(s):
+    st.markdown(s, unsafe_allow_html=True)
+
+
+def cards(items):
+    for col, (value, label) in zip(st.columns(len(items)), items):
+        col.markdown(
+            f"<div class='glass'><b>{value}</b><span>{label}</span></div>",
+            unsafe_allow_html=True
+        )
+
+
+def note(title, text):
+    html(f"<div class='glass'><h4>{title}</h4><span>{text}</span></div>")
+
+
+def show(fig, title, height=330):
+    fig.update_layout(
+        title=title,
+        height=height,
+        margin=dict(l=10, r=10, t=55, b=10),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#263957", family="Plus Jakarta Sans")
+    )
+
+    st.plotly_chart(
+        fig,
+        theme=None,
+        config={"displayModeBar": False}
+    )
+
 
 @st.cache_resource
 def get_model():
     return load_model()
 
 
-try:
-    model = get_model()
-except Exception as error:
-    st.error(f"Unable to load the model: {error}")
-    st.stop()
+def go_to(page):
+    st.session_state.page = page
 
 
-# --------------------------------------------------
-# 4. SIDEBAR
-# --------------------------------------------------
+# ---------- Single prediction ----------
 
-with st.sidebar:
-    st.markdown("""
-    <div style="padding: 0 8px 25px 8px;">
-        <div style="font-size: 27px;">🏦</div>
-        <div style="font-size: 21px; font-weight: 800; color: white;">
-            Bank<span style="color:#20E3C2;">Vision</span>
-        </div>
-        <div style="font-size: 10px; color:#91A1B8; letter-spacing:1.5px;">
-            MARKETING INTELLIGENCE
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+def sync(name):
+    value = st.session_state[f"n_{name}"]
+    st.session_state[f"v_{name}"] = value
 
-    st.markdown("### Navigation")
 
-    page = st.radio(
-        "Navigate",
-        [
-            "Overview",
-            "Single Prediction",
-            "Batch Prediction",
-            "Model Insights"
-        ],
-        label_visibility="collapsed"
-    )
+def bump(name, delta):
+    _, low, high, _ = NUMS[name]
 
-    st.divider()
+    current = st.session_state[f"v_{name}"]
 
-    st.markdown("#### MODEL STATUS")
-    st.markdown(
-        "<span style='color:#20E3C2;'>●</span> "
-        "<span style='color:#C4D2E2;'>Model loaded successfully</span>",
-        unsafe_allow_html=True
-    )
+    if current is None:
+        return
 
-    st.markdown(
-        f"""
-        <div style="margin-top:18px; font-size:12px; color:#91A1B8;">
-            <div>Algorithm</div>
-            <div style="color:white; font-weight:700; margin:5px 0 12px 0;">
-                XGBoost Classifier
+    new_value = max(low, min(high, current + delta))
+
+    st.session_state[f"v_{name}"] = new_value
+    st.session_state[f"n_{name}"] = new_value
+
+
+def numeric(name):
+    label, low, high, step = NUMS[name]
+
+    value = st.session_state.setdefault(f"v_{name}", None)
+    st.session_state.setdefault(f"n_{name}", None)
+
+    hint = " <small>(-1 = never contacted before)</small>" if name == "pdays" else ""
+
+    with st.container(key=f"field_{name}"):
+
+        html(f"<b>{label}</b>{hint}")
+
+        with st.container(
+            horizontal=True,
+            vertical_alignment="center",
+            wrap=False
+        ):
+
+            st.button(
+                "−",
+                key=f"minus_{name}",
+                on_click=bump,
+                args=(name, -step),
+                disabled=value is None or value <= low
+            )
+
+            st.number_input(
+                label,
+                min_value=low,
+                max_value=high,
+                value=None,
+                step=step,
+                key=f"n_{name}",
+                placeholder="Enter value...",
+                label_visibility="collapsed",
+                on_change=sync,
+                args=(name,)
+            )
+
+            st.button(
+                "+",
+                key=f"plus_{name}",
+                on_click=bump,
+                args=(name, step),
+                disabled=value is None or value >= high
+            )
+
+
+@st.fragment
+def single_page():
+
+    left, right = st.columns([2.1, 1], gap="large")
+
+    with left:
+
+        cols = st.columns(2)
+
+        for i, (group, fields) in enumerate(GROUPS.items()):
+
+            with cols[i % 2], st.container(key=f"card_{i}"):
+
+                st.markdown(f"#### {group}")
+
+                for f in fields:
+
+                    if f in NUMS:
+                        numeric(f)
+
+                    else:
+                        st.selectbox(
+                            CATS[f][0],
+                            CATS[f][1],
+                            key=f"c_{f}"
+                        )
+
+    with right:
+
+        missing = [
+            NUMS[f][0]
+            for f in NUMS
+            if st.session_state.get(f"v_{f}") is None
+        ]
+
+        if missing:
+
+            html("""
+            <div class='glass' style='text-align:center;padding:30px;'>
+                <h3>Ready for prediction?</h3>
+                <p>Enter the customer information to get a prediction.</p>
             </div>
-            <div>Decision Threshold</div>
-            <div style="color:#20E3C2; font-weight:700; margin-top:5px;">
-                {THRESHOLD:.2f}
+            """)
+
+            st.info(
+                "Please fill in these numeric fields: "
+                + ", ".join(missing)
+            )
+
+            return
+
+        try:
+
+            model = get_model()
+
+            row = {
+                f: st.session_state[
+                    f"v_{f}" if f in NUMS else f"c_{f}"
+                ]
+                for f in model.feature_names_in_
+            }
+
+            out = predict(
+                model,
+                pd.DataFrame(
+                    [row],
+                    columns=model.feature_names_in_
+                )
+            ).iloc[0]
+
+        except Exception as e:
+
+            st.error(f"Prediction unavailable: {e}")
+            return
+
+        p = float(out["Subscription Probability"])
+        yes = out["Prediction"] == "yes"
+
+        html(f"""
+        <div class='result {"yes" if yes else "no"}'>
+            <h3>{"Likely to Subscribe" if yes else "Unlikely to Subscribe"}</h3>
+
+            <div class='ring' style='--p:{p:.2%}'>
+                <div>{p:.1%}</div>
             </div>
+
+            <p><b>Predicted class: {"YES" if yes else "NO"}</b></p>
+
+            <p>
+                The estimated probability is
+                {"at or above" if yes else "below"}
+                the {THRESHOLD:.0%} decision threshold.
+            </p>
+
+            <small>
+                A model estimate, not a guarantee.
+                It updates as you change inputs.
+            </small>
         </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.markdown("---")
-    st.caption("BankVision • ML Classification Project")
+        """)
 
 
-# --------------------------------------------------
-# 5. REUSABLE COMPONENTS
-# --------------------------------------------------
+# ---------- Overview ----------
 
-def hero(title, description, kicker="BANK MARKETING ANALYTICS"):
-    st.markdown(f"""
-    <div class="hero">
-        <div class="hero-kicker">{kicker}</div>
-        <div class="hero-title">{title}</div>
-        <div class="hero-description">{description}</div>
-        <div class="hero-tag">● XGBoost Prediction Engine</div>
+def overview():
+
+    html("""
+    <div class='glass hero'>
+        <h1>Know whom to call next</h1>
+        <p>
+            BankVision estimates which customers are likely
+            to open a term deposit, using information available
+            before the call.
+        </p>
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
+    cards([
+        ("45,211", "Total customers"),
+        ("5,289", "Successful subscriptions"),
+        ("11.70%", "Subscription rate"),
+        ("88.30%", "Non-subscription rate")
+    ])
 
-def kpi_card(label, value, note):
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-label">{label}</div>
-        <div class="kpi-value">{value}</div>
-        <div class="kpi-note">{note}</div>
-    </div>
-    """, unsafe_allow_html=True)
+    a, b = st.columns([1, 1.2])
 
+    with a:
 
-def section(title, subtitle=None):
-    st.markdown(f'<div class="section-title">{title}</div>', unsafe_allow_html=True)
-    if subtitle:
-        st.markdown(
-            f'<div class="section-subtitle">{subtitle}</div>',
-            unsafe_allow_html=True
+        show(
+            go.Figure(
+                go.Pie(
+                    labels=["Did not subscribe", "Subscribed"],
+                    values=[39922, 5289],
+                    hole=.68,
+                    marker=dict(colors=["#C9D8F5", TEAL]),
+                    sort=False
+                )
+            ),
+            "Target distribution"
+        )
+
+    with b:
+
+        note(
+            "Subscribers are the minority",
+            "Only about 1 in 9 customers subscribed, "
+            "so accuracy alone is a weak measure of success."
+        )
+
+        note(
+            "Rate and volume differ",
+            "Students convert at the highest rate (28.68%), "
+            "while management brings the most subscriptions (1,301)."
+        )
+
+        note(
+            "The project",
+            "An XGBoost model on 15 features. "
+            "Call duration is excluded because it is only known after the call."
+        )
+
+    for col, page in zip(st.columns(3), PAGES[1:]):
+
+        col.button(
+            f"Open {page}",
+            on_click=go_to,
+            args=(page,),
+            width="stretch"
         )
 
 
-def style_prediction_table(dataframe):
-    """Color the Prediction cells and add a subtle hover treatment."""
-    def color_prediction(value):
-        if value == "yes":
-            return "background-color: #123F38; color: #65F0C7; font-weight: 800; border-radius: 6px;"
-        if value == "no":
-            return "background-color: #452532; color: #FF9AAA; font-weight: 800; border-radius: 6px;"
-        return ""
+# ---------- Batch prediction ----------
 
-    return dataframe.style.map(color_prediction, subset=["Prediction"]).format(
-        {"Subscription Probability": "{:.1%}"}
+def table(df):
+
+    head = "".join(
+        f"<th>{escape(str(c))}</th>"
+        for c in df.columns
+    )
+
+    body = ""
+
+    for row in df.itertuples(index=False):
+
+        body += "<tr>" + "".join(
+            f"<td class='{ {'YES': 'y', 'NO': 'n'}.get(v, '') if c == 'Prediction' else ''}'>{escape(str(v))}</td>"
+            for c, v in zip(df.columns, row)
+        ) + "</tr>"
+
+    html(
+        f"<div class='tbl'><table><tr>{head}</tr>{body}</table></div>"
     )
 
 
-# --------------------------------------------------
-# 6. OVERVIEW
-# --------------------------------------------------
+def prepare(raw, model):
+    """Validate an upload and return the model's columns in their trained order."""
 
-if page == "Overview":
+    data = raw.copy()
 
-    hero(
-        "Smarter Campaign Decisions.",
-        "Predict customer subscription behavior using machine learning. "
-        "Identify promising customers and support more informed marketing decisions."
+    data.columns = data.columns.str.strip().str.lower()
+
+    cols = list(model.feature_names_in_)
+
+    if data.empty:
+        raise ValueError("The file has no data rows.")
+
+    if data.columns.duplicated().any():
+        raise ValueError("Column names must be unique.")
+
+    missing = [c for c in cols if c not in data]
+
+    if missing:
+        raise ValueError("Missing columns: " + ", ".join(missing))
+
+    data = data[cols]
+
+    for c in NUMS:
+
+        try:
+            data[c] = pd.to_numeric(data[c])
+
+        except (ValueError, TypeError):
+            raise ValueError(
+                f"Column '{c}' contains non-numeric values."
+            )
+
+    for c in CATS:
+
+        data[c] = (
+            data[c].str.strip().str.lower()
+            if data[c].dtype != "float64"
+            else data[c]
+        )
+
+    return data
+
+
+def batch():
+
+    st.title("Batch prediction")
+
+    file = st.file_uploader(
+        "Drop a customer CSV here (comma or semicolon separated)",
+        type="csv"
     )
 
-    section("Model Performance", "Final evaluation results on the held-out test set.")
+    if file is None:
 
-    metrics = [
-        ("ACCURACY", "87.80%", "Overall correct predictions"),
-        ("PRECISION", "48.07%", "Positive prediction reliability"),
-        ("RECALL", "52.93%", "Actual subscribers identified"),
-        ("F1 SCORE", "50.38%", "Precision and recall balance"),
-        ("ROC-AUC", "80.65%", "Class separation"),
-        ("PR-AUC", "46.70%", "Positive-class performance")
+        note(
+            "No file yet",
+            "Required columns: " + ", ".join([*NUMS, *CATS]) +
+            ". The columns y and duration are optional and ignored."
+        )
+
+        return
+
+    try:
+
+        model = get_model()
+
+        raw = pd.read_csv(
+            file,
+            sep=None,
+            engine="python",
+            encoding="utf-8-sig"
+        )
+
+        data = prepare(raw, model)
+
+        with st.spinner("Scoring customers"):
+            out = predict(model, data)
+
+    except Exception as e:
+
+        st.error(f"Could not score this file. {e}")
+        return
+
+    extra = [
+        c for c in raw.columns
+        if c.strip().lower() not in data.columns
     ]
 
-    cols = st.columns(3)
-    for index, (label, value, note) in enumerate(metrics):
-        with cols[index % 3]:
-            kpi_card(label, value, note)
+    if extra:
+        st.info("Not used by the model: " + ", ".join(extra))
 
-    section("Project Overview")
+    unknown = [
+        c for c, (_, opts) in CATS.items()
+        if not data[c].isin(opts).all()
+    ]
 
-    col1, col2, col3 = st.columns(3)
+    if unknown or data.isna().any().any():
 
-    with col1:
-        st.markdown("""
-        <div class="info-card">
-            <div class="info-label">DATASET SIZE</div>
-            <div class="info-value">45,211</div>
-            <div class="info-label">Customer records</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with col2:
-        st.markdown("""
-        <div class="info-card">
-            <div class="info-label">INPUT FEATURES</div>
-            <div class="info-value">15</div>
-            <div class="info-label">Customer and campaign attributes</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with col3:
-        st.markdown("""
-        <div class="info-card">
-            <div class="info-label">POSITIVE CLASS</div>
-            <div class="info-value">11.70%</div>
-            <div class="info-label">Customers who subscribed</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    section("How It Works")
-
-    step1, step2, step3 = st.columns(3)
-
-    with step1:
-        st.markdown("""
-        <div class="info-card">
-            <div style="color:#20E3C2;font-size:22px;font-weight:800;">01</div>
-            <h4>Customer Data</h4>
-            <p>Enter customer attributes or upload a CSV file.</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with step2:
-        st.markdown("""
-        <div class="info-card">
-            <div style="color:#48BDF5;font-size:22px;font-weight:800;">02</div>
-            <h4>ML Prediction</h4>
-            <p>The trained pipeline processes the data and estimates subscription probability.</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with step3:
-        st.markdown("""
-        <div class="info-card">
-            <div style="color:#FFB84D;font-size:22px;font-weight:800;">03</div>
-            <h4>Decision Support</h4>
-            <p>Review predicted outcomes to support campaign prioritization.</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-
-# --------------------------------------------------
-# 7. SINGLE PREDICTION
-# --------------------------------------------------
-
-elif page == "Single Prediction":
-
-    hero(
-        "Customer Prediction",
-        "Enter customer information to estimate the likelihood of subscribing to a term deposit.",
-        "SINGLE CUSTOMER ANALYSIS"
-    )
-
-    with st.form("prediction_form"):
-
-        section("Personal Information")
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            age = st.number_input("Age", min_value=18, max_value=100, value=35)
-
-        with col2:
-            job = st.selectbox(
-                "Job",
-                [
-                    "admin.", "blue-collar", "entrepreneur", "housemaid",
-                    "management", "retired", "self-employed", "services",
-                    "student", "technician", "unemployed", "unknown"
-                ]
-            )
-
-        with col3:
-            marital = st.selectbox("Marital Status", ["married", "single", "divorced"])
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            education = st.selectbox(
-                "Education",
-                ["primary", "secondary", "tertiary", "unknown"]
-            )
-
-        with col2:
-            default = st.selectbox("Credit in Default", ["no", "yes"])
-
-        with col3:
-            balance = st.number_input("Account Balance", value=1000)
-
-        section("Financial Information")
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-            housing = st.selectbox("Housing Loan", ["no", "yes"])
-
-        with col2:
-            loan = st.selectbox("Personal Loan", ["no", "yes"])
-
-        section("Campaign Information")
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            contact = st.selectbox("Contact Type", ["cellular", "telephone", "unknown"])
-
-        with col2:
-            month = st.selectbox(
-                "Last Contact Month",
-                ["jan", "feb", "mar", "apr", "may", "jun",
-                 "jul", "aug", "sep", "oct", "nov", "dec"]
-            )
-
-        with col3:
-            day = st.number_input("Day of Month", min_value=1, max_value=31, value=15)
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            campaign = st.number_input("Contacts During Campaign", min_value=1, value=1)
-
-        with col2:
-            pdays = st.number_input("Days Since Previous Contact (-1 = Never)", min_value=-1, value=-1)
-
-        with col3:
-            previous = st.number_input("Previous Contacts", min_value=0, value=0)
-
-        poutcome = st.selectbox(
-            "Previous Campaign Outcome",
-            ["unknown", "failure", "other", "success"]
+        st.warning(
+            "Some values are blank or unrecognised, "
+            "so treat those rows with caution. " +
+            ", ".join(unknown)
         )
 
-        submitted = st.form_submit_button(
-            "Generate Prediction",
-            use_container_width=True
+    result = data.reset_index(drop=True)
+
+    result.insert(
+        0,
+        "Prediction",
+        out["Prediction"].str.upper()
+    )
+
+    result.insert(
+        1,
+        "Probability",
+        out["Subscription Probability"].map("{:.2%}".format)
+    )
+
+    n = int((result["Prediction"] == "YES").sum())
+
+    cards([
+        (f"{len(result):,}", "Customers scored"),
+        (f"{n:,}", "Predicted YES"),
+        (f"{len(result) - n:,}", "Predicted NO"),
+        (f"{out['Subscription Probability'].mean():.1%}", "Average probability")
+    ])
+
+    table(result.head(200))
+
+    if len(result) > 200:
+        st.caption(
+            "Showing the first 200 rows. The download has every row."
         )
 
-    if submitted:
+    st.download_button(
+        "Download results CSV",
+        result.to_csv(index=False),
+        "bankvision_predictions.csv",
+        "text/csv"
+    )
 
-        customer_data = pd.DataFrame([{
-            "age": age,
-            "job": job,
-            "marital": marital,
-            "education": education,
-            "default": default,
-            "balance": balance,
-            "housing": housing,
-            "loan": loan,
-            "contact": contact,
-            "month": month,
-            "day": day,
-            "campaign": campaign,
-            "pdays": pdays,
-            "previous": previous,
-            "poutcome": poutcome
-        }], columns=FEATURE_COLUMNS)
 
-        try:
-            result = predict(model, customer_data)
+# ---------- Model insights ----------
 
-            prediction = result["Prediction"].iloc[0]
-            probability = result["Subscription Probability"].iloc[0]
+def performance():
 
-            card_class = "" if prediction == "yes" else "result-card-negative"
+    st.title("Model insights")
 
-            result_title = (
-                "Likely to Subscribe"
-                if prediction == "yes"
-                else "Unlikely to Subscribe"
+    st.caption(
+        "XGBoost, evaluated on the held-out test set of 9,043 customers."
+    )
+
+    cards([
+        ("87.80%", "Accuracy"),
+        ("48.07%", "Precision"),
+        ("52.93%", "Recall")
+    ])
+
+    cards([
+        ("50.38%", "F1-score"),
+        ("80.65%", "ROC-AUC"),
+        ("46.70%", "PR-AUC")
+    ])
+
+    a, b = st.columns([1.1, 1])
+
+    with a:
+
+        fig = go.Figure(
+            go.Heatmap(
+                z=[[7380, 605], [498, 560]],
+                x=["Predicted no", "Predicted yes"],
+                y=["Actual no", "Actual yes"],
+                texttemplate="%{z:,}",
+                showscale=False,
+                colorscale=[
+                    [0, "#E8F2FF"],
+                    [1, "#4A86EA"]
+                ],
+                xgap=5,
+                ygap=5
             )
-
-            st.markdown(f"""
-            <div class="result-card {card_class}">
-                <div class="result-label">PREDICTION RESULT</div>
-                <div class="result-value">{result_title}</div>
-                <div class="result-probability">{probability:.1%}</div>
-                <div style="color:#B7C9D9;font-size:13px;">
-                    Estimated subscription probability
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-
-            st.progress(float(probability))
-
-            st.caption(
-                f"Decision threshold: {THRESHOLD:.2f}. "
-                "This is a model estimate, not a guarantee of customer behavior."
-            )
-
-        except Exception as error:
-            st.error(f"Prediction failed: {error}")
-
-
-# --------------------------------------------------
-# 8. BATCH PREDICTION
-# --------------------------------------------------
-
-elif page == "Batch Prediction":
-
-    hero(
-        "Batch Prediction",
-        "Analyze multiple customer records in one operation. "
-        "Upload a CSV file and generate predictions for all valid records.",
-        "BULK CUSTOMER ANALYSIS"
-    )
-
-    section("Upload Customer Dataset")
-
-    uploaded_file = st.file_uploader(
-        "Upload CSV file",
-        type=["csv"],
-        help="The CSV must contain the 15 model input features."
-    )
-
-    if uploaded_file is not None:
-
-        try:
-            file_signature = (uploaded_file.name, uploaded_file.size)
-            if st.session_state.get("batch_file_signature") != file_signature:
-                st.session_state.pop("batch_results", None)
-                st.session_state["batch_file_signature"] = file_signature
-
-            raw_batch_data = pd.read_csv(uploaded_file)
-
-            batch_data = raw_batch_data.drop(
-                columns=["y", "duration"],
-                errors="ignore"
-            )
-
-            missing_columns = [
-                col for col in FEATURE_COLUMNS
-                if col not in batch_data.columns
-            ]
-
-            if missing_columns:
-                st.error(
-                    "Missing required columns: " + ", ".join(missing_columns)
-                )
-
-            else:
-                batch_data = batch_data[FEATURE_COLUMNS]
-
-                st.success(f"{len(batch_data):,} customer records loaded.")
-
-                st.dataframe(
-                    raw_batch_data.head(5),
-                    use_container_width=True
-                )
-
-                if st.button("Generate Batch Predictions", use_container_width=True):
-
-                    with st.spinner("Analyzing customer records..."):
-
-                        probabilities = model.predict_proba(batch_data)[:, 1]
-                        predictions = (probabilities >= THRESHOLD).astype(int)
-
-                        output = raw_batch_data.copy()
-                        output["Subscription Probability"] = probabilities
-                        output["Prediction"] = pd.Series(
-                            predictions,
-                            index=output.index
-                        ).map({0: "no", 1: "yes"})
-
-                        st.session_state["batch_results"] = output
-
-                if "batch_results" in st.session_state:
-
-                    output = st.session_state["batch_results"]
-
-                    yes_count = (output["Prediction"] == "yes").sum()
-                    no_count = (output["Prediction"] == "no").sum()
-
-                    section("Prediction Summary")
-
-                    c1, c2, c3 = st.columns(3)
-
-                    c1.metric("Total Customers", f"{len(output):,}")
-                    c2.metric("Predicted Subscribers", f"{yes_count:,}")
-                    c3.metric("Predicted Non-Subscribers", f"{no_count:,}")
-
-                    st.markdown(
-                        "<span style='color:#65F0C7;font-weight:800;'>● YES</span> &nbsp; "
-                        "<span style='color:#FF9AAA;font-weight:800;'>● NO</span> "
-                        "<span style='color:#91A1B8;font-size:11px;'>— hover over a result cell for emphasis</span>",
-                        unsafe_allow_html=True
-                    )
-                    st.dataframe(
-                        style_prediction_table(output),
-                        use_container_width=True,
-                        hide_index=True
-                    )
-
-                    csv_data = output.to_csv(index=False).encode("utf-8")
-
-                    st.download_button(
-                        "Download Prediction Results",
-                        data=csv_data,
-                        file_name="bank_marketing_predictions.csv",
-                        mime="text/csv",
-                        use_container_width=True
-                    )
-
-        except Exception as error:
-            st.error(f"Unable to process the uploaded file: {error}")
-
-
-# --------------------------------------------------
-# 9. MODEL INSIGHTS
-# --------------------------------------------------
-
-elif page == "Model Insights":
-
-    hero(
-        "Model Performance & Insights",
-        "Explore the final model evaluation, classification behavior, "
-        "and the decision threshold used by the prediction engine.",
-        "MODEL EVALUATION"
-    )
-
-    section("Final Test Metrics")
-
-    metrics = pd.DataFrame({
-        "Metric": ["Accuracy", "Precision", "Recall", "F1-Score", "ROC-AUC", "PR-AUC"],
-        "Score": [0.8780, 0.4807, 0.5293, 0.5038, 0.8065, 0.4670]
-    })
-
-    fig = px.bar(
-        metrics,
-        x="Metric",
-        y="Score",
-        text=metrics["Score"].apply(lambda x: f"{x:.1%}"),
-        color="Score",
-        color_continuous_scale=["#24516B", "#20E3C2"]
-    )
-
-    fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#080E1B",
-        plot_bgcolor="#111B2E",
-        font_color="#E8F0F8",
-        yaxis=dict(range=[0, 1], tickformat=".0%"),
-        coloraxis_showscale=False,
-        margin=dict(l=20, r=20, t=25, b=20),
-        height=360
-    )
-
-    st.plotly_chart(fig, use_container_width=True)
-
-    section("Confusion Matrix", "Final predictions on the held-out test set.")
-
-    confusion_matrix = [[7380, 605], [498, 560]]
-
-    matrix_fig = go.Figure(
-        data=go.Heatmap(
-            z=confusion_matrix,
-            x=["Predicted No", "Predicted Yes"],
-            y=["Actual No", "Actual Yes"],
-            text=[
-                ["TN<br>7,380", "FP<br>605"],
-                ["FN<br>498", "TP<br>560"]
-            ],
-            texttemplate="%{text}",
-            colorscale=[
-                [0, "#142B40"],
-                [0.5, "#176B70"],
-                [1, "#20E3C2"]
-            ],
-            showscale=False
         )
+
+        fig.update_yaxes(autorange="reversed")
+
+        show(fig, "Confusion matrix", 390)
+
+    with b:
+
+        note(
+            f"Threshold: {THRESHOLD:.2f}",
+            "A probability of 20% or more counts as YES. "
+            "It was chosen by F1-score on out-of-fold training predictions."
+        )
+
+        note(
+            "Precision and recall",
+            "About 48 of 100 flagged customers subscribed, "
+            "and about 53 of 100 actual subscribers were found "
+            "(560 found, 498 missed). "
+            "A lower threshold usually raises recall and lowers precision."
+        )
+
+        note(
+            "ROC-AUC and PR-AUC",
+            "ROC-AUC (80.65%) measures how well subscribers rank above others. "
+            "PR-AUC (46.70%) focuses on the rare YES class; "
+            "compare it with a baseline near 11.70%."
+        )
+
+        note(
+            "Accuracy in context",
+            "Always predicting NO would score about 88.30% accuracy "
+            "while finding no subscribers."
+        )
+
+
+# ---------- App navigation ----------
+
+html(CSS)
+
+st.session_state.setdefault("page", PAGES[0])
+
+for f, (_, opts) in CATS.items():
+
+    st.session_state[f"c_{f}"] = st.session_state.get(
+        f"c_{f}",
+        opts[0]
     )
 
-    matrix_fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#080E1B",
-        plot_bgcolor="#111B2E",
-        font_color="#FFFFFF",
-        height=350,
-        margin=dict(l=20, r=20, t=25, b=20)
-    )
 
-    st.plotly_chart(matrix_fig, use_container_width=True)
+with st.container(key="nav", horizontal=True):
 
-    section("Model Configuration")
+    st.markdown("**🏦 BankVision**", width="content")
 
-    col1, col2, col3 = st.columns(3)
+    st.space("stretch")
 
-    with col1:
-        st.markdown("""
-        <div class="info-card">
-            <div class="info-label">ALGORITHM</div>
-            <div class="info-value">XGBoost</div>
-        </div>
-        """, unsafe_allow_html=True)
+    for name in PAGES:
 
-    with col2:
-        st.markdown(f"""
-        <div class="info-card">
-            <div class="info-label">DECISION THRESHOLD</div>
-            <div class="info-value">{THRESHOLD:.2f}</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with col3:
-        st.markdown("""
-        <div class="info-card">
-            <div class="info-label">EVALUATION SET</div>
-            <div class="info-value">Test Set</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.info(
-        "The threshold was selected using out-of-fold predictions on the "
-        "training data. The test set was reserved for final evaluation."
-    )
+        st.button(
+            name,
+            key=f"nav_{name}",
+            on_click=go_to,
+            args=(name,),
+            type=(
+                "primary"
+                if st.session_state.page == name
+                else "secondary"
+            )
+        )
 
 
-# --------------------------------------------------
-# 10. FOOTER
-# --------------------------------------------------
+pages = {
+    "Overview": overview,
+    "Single Prediction": single_page,
+    "Batch Prediction": batch,
+    "Model Insights": performance
+}
 
-st.markdown("---")
-
-st.markdown("""
-<div style="text-align:center; padding:10px 0 0 0;">
-    <div style="color:#20E3C2;font-weight:800;font-size:14px;">
-        BANKVISION
-    </div>
-    <div style="color:#71839B;font-size:11px;margin-top:6px;">
-        Bank Marketing Campaign Success Prediction • Machine Learning Project
-    </div>
-</div>
-""", unsafe_allow_html=True)
+pages[st.session_state.page]()
